@@ -1,0 +1,2857 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Vexora — 30-Game Ultra 3D Arcade, Build Mode &amp; AI Portal</title>
+
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141832;
+      font-family: 'ChakraPetch', sans-serif;
+      color: #f8fafc;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      outline: none;
+      transition: filter 0.16s ease;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    #emp-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 28;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.45), rgba(14, 165, 233, 0.15));
+      opacity: 0;
+      transition: opacity 0.22s ease-out;
+    }
+
+    #emp-flash.active { opacity: 1; }
+
+    #takedown-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 27;
+      box-shadow: inset 0 0 110px rgba(255, 42, 133, 0.72);
+      border-top: 26px solid rgba(11, 16, 36, 0.85);
+      border-bottom: 26px solid rgba(11, 16, 36, 0.85);
+      opacity: 0;
+      transition: opacity 0.15s ease-out;
+    }
+
+    #takedown-vignette.active { opacity: 1; }
+
+    #overdrive-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 26;
+      box-shadow: inset 0 0 120px rgba(255, 230, 0, 0.48), inset 0 0 42px rgba(255, 42, 133, 0.55);
+      opacity: 0;
+      transition: opacity 0.18s ease-out;
+    }
+
+    #overdrive-vignette.active { opacity: 1; }
+
+    #photo-shutter {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background: #ffffff;
+      opacity: 0;
+      transition: opacity 0.15s ease-out;
+    }
+
+    #photo-shutter.active { opacity: 0.92; }
+
+    .hidden { display: none !important; }
+
+    /* ===== TITLE OVERLAY ===== */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px 18px;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(12, 16, 38, 0.62) 0%, rgba(12, 16, 38, 0.12) 45%, rgba(12, 16, 38, 0.84) 100%);
+    }
+
+    .title-wallet {
+      position: fixed;
+      top: 14px;
+      left: 18px;
+      background: rgba(11, 16, 36, 0.9);
+      border: 2px solid #ffd700;
+      padding: 6px 14px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .title-header {
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    .title-kicker {
+      display: inline-block;
+      padding: 3px 12px;
+      background: rgba(0, 229, 255, 0.18);
+      border: 2px solid #00e5ff;
+      color: #7df9ff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      transform: skewX(-10deg);
+      margin-bottom: 6px;
+    }
+
+    .title-logo {
+      margin: 0;
+      font-size: clamp(24px, 4.4vw, 48px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 4px 0 #ff2a85, 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-logo span { color: #ffe600; }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      pointer-events: auto;
+      max-width: 96vw;
+    }
+
+    .mode-selector, .weather-selector {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .mode-pill, .weather-pill {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid rgba(100, 116, 139, 0.75);
+      color: #cbd5e1;
+      cursor: pointer;
+      transform: skewX(-10deg);
+      transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+
+    .weather-pill { font-size: 11px; padding: 4px 10px; }
+
+    .mode-pill:hover, .weather-pill:hover {
+      border-color: #00e5ff;
+      color: #ffffff;
+    }
+
+    .mode-pill.active, .weather-pill.active {
+      background: rgba(0, 229, 255, 0.24);
+      border-color: #ffe600;
+      color: #ffe600;
+      box-shadow: 0 0 14px rgba(255, 230, 0, 0.26);
+    }
+
+    .diff-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(11, 16, 36, 0.9);
+      border: 2px solid rgba(0, 229, 255, 0.65);
+      padding: 5px 10px;
+      transform: skewX(-8deg);
+    }
+
+    .diff-arrow {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      width: 28px;
+      height: 26px;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1.5px solid #00e5ff;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .diff-arrow:hover { border-color: #ffe600; color: #ffe600; }
+
+    .diff-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 215px;
+      gap: 3px;
+    }
+
+    .diff-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    #diff-mult {
+      font-family: 'SpaceMono', monospace;
+      color: #ffe600;
+      font-size: 11px;
+    }
+
+    .diff-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    #diff-bar-fill {
+      height: 100%;
+      width: 30%;
+      background: #38bdf8;
+      transition: width 0.16s ease, background 0.16s ease;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .cta-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 10px 24px;
+      color: #0b1024;
+      background: linear-gradient(135deg, #ffe600 0%, #00f0ff 100%);
+      border: 3px solid #ffffff;
+      cursor: pointer;
+      transform: skewX(-10deg);
+      box-shadow: 0 5px 0 #ff2a85, 0 12px 30px rgba(0, 240, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .cta-btn:hover {
+      transform: skewX(-10deg) translateY(-2px) scale(1.03);
+      box-shadow: 0 7px 0 #ff2a85, 0 16px 36px rgba(0, 240, 255, 0.5);
+    }
+
+    .cta-btn:active {
+      transform: skewX(-10deg) translateY(3px);
+      box-shadow: 0 2px 0 #ff2a85;
+    }
+
+    .cta-btn.secondary {
+      color: #f8fafc;
+      background: linear-gradient(135deg, #1e293b 0%, #312e81 100%);
+      border-color: #00e5ff;
+      box-shadow: 0 5px 0 #00a8cc, 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .cta-btn.compact {
+      font-size: 14px;
+      padding: 8px 16px;
+    }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      max-width: 860px;
+    }
+
+    .ctrl-pill {
+      padding: 3px 9px;
+      background: rgba(11, 16, 36, 0.84);
+      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #e2e8f0;
+      transform: skewX(-8deg);
+    }
+
+    .ctrl-pill b { color: #ffe600; }
+
+    /* ===== GARAGE OVERLAY ===== */
+    #garage-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 23;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(11, 16, 36, 0.88) 0%, rgba(11, 16, 36, 0.34) 52%, rgba(11, 16, 36, 0.12) 100%);
+    }
+
+    .garage-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-right: 54px;
+      pointer-events: auto;
+    }
+
+    .garage-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .garage-title {
+      margin: 0;
+      font-size: clamp(18px, 2.5vw, 28px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 3px 0 #ff2a85;
+    }
+
+    .garage-wallet {
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #ffd700;
+      padding: 5px 12px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe600;
+    }
+
+    .garage-panel {
+      pointer-events: auto;
+      width: min(470px, 94vw);
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 4px;
+    }
+
+    .garage-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .garage-tab-btn {
+      flex: 1;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 7px 6px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #475569;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .garage-tab-btn.active {
+      border-color: #ffe600;
+      color: #ffe600;
+      background: rgba(30, 41, 74, 0.96);
+    }
+
+    #garage-stats {
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(0, 229, 255, 0.55);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .garage-car-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 3px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 3px;
+    }
+
+    .garage-car-header b { color: #ffe600; letter-spacing: 0.08em; }
+    .garage-car-header span { color: #7df9ff; font-weight: 700; font-size: 11px; }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 82px 1fr 28px;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .stat-row b {
+      font-family: 'SpaceMono', monospace;
+      text-align: right;
+      color: #ffffff;
+    }
+
+    #garage-cars-grid, #garage-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #garage-paint-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .paint-swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .paint-dot {
+      width: 26px;
+      height: 26px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+    }
+
+    .paint-dot.active {
+      border-color: #ffe600;
+      box-shadow: 0 0 10px #ffe600;
+      transform: scale(1.12);
+    }
+
+    #garage-parts-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .part-slot-heading {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #7df9ff;
+      border-bottom: 1px solid rgba(0, 229, 255, 0.35);
+      padding-bottom: 2px;
+    }
+
+    .part-slot-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .part-card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(100, 116, 139, 0.65);
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .part-card.is-equipped {
+      border-color: #ffe600;
+      background: rgba(30, 41, 74, 0.96);
+    }
+
+    .part-name { font-size: 11px; font-weight: 700; color: #ffffff; line-height: 1.2; }
+    .part-stat-tag { font-family: 'SpaceMono', monospace; font-size: 9px; color: #7df9ff; line-height: 1.2; }
+
+    .skin-card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(100, 116, 139, 0.65);
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .skin-card.is-equipped {
+      border-color: #ffe600;
+      background: rgba(30, 41, 74, 0.94);
+    }
+
+    .skin-card.is-preview {
+      border-color: #00e5ff;
+    }
+
+    .skin-swatches { display: flex; gap: 4px; height: 8px; }
+    .swatch-bar { flex: 1; display: block; }
+    .skin-name { font-size: 12px; font-weight: 700; color: #ffffff; }
+    .skin-tagline { font-size: 10px; color: #94a3b8; line-height: 1.25; }
+
+    .skin-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 6px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .skin-btn.equipped { background: rgba(255, 230, 0, 0.2); border-color: #ffe600; color: #ffe600; }
+    .skin-btn.equip { background: #00e5ff; color: #0b1024; }
+    .skin-btn.buy { background: linear-gradient(135deg, #ffe600, #ff8c00); color: #0b1024; }
+    .skin-btn.locked { background: rgba(51, 65, 85, 0.65); border-color: #475569; color: #94a3b8; cursor: not-allowed; }
+
+    /* ===== CUSTOM TRACK BUILDER OVERLAY ===== */
+    #builder-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 23;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+    }
+
+    .builder-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-right: 54px;
+      pointer-events: auto;
+    }
+
+    .builder-panel {
+      pointer-events: auto;
+      width: min(320px, 92vw);
+      background: rgba(11, 16, 36, 0.92);
+      border: 2px solid #00e5ff;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+    }
+
+    .builder-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #ffe600;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .builder-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .builder-btn-grid.tri {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .builder-chip {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 6px 4px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1.5px solid #475569;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+
+    .builder-chip:hover { border-color: #00e5ff; }
+    .builder-chip.active { border-color: #ffe600; background: rgba(0, 229, 255, 0.22); color: #ffe600; }
+
+    #builder-spline-canvas {
+      width: 100%;
+      height: 116px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      cursor: crosshair;
+      display: block;
+    }
+
+    .builder-save-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    #builder-track-name {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #475569;
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      padding: 5px 8px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #builder-saved-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .saved-track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.72);
+      padding: 4px 7px;
+      font-size: 11px;
+    }
+
+    .saved-track-name { font-weight: 700; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .saved-track-btns { display: flex; gap: 4px; }
+
+    .builder-hint { font-size: 10px; color: #94a3b8; line-height: 1.25; }
+
+    /* ===== LIVE RACE HUD ===== */
+    #race-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      padding: 14px 18px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hud-cluster-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 7px;
+      max-width: 60vw;
+    }
+
+    .pos-plate {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 74, 0.88));
+      border: 2.5px solid #ffe600;
+      padding: 5px 12px;
+      transform: skewX(-10deg);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    #hud-pos { font-size: clamp(20px, 2.8vw, 32px); font-weight: 700; color: #ffe600; line-height: 1; }
+    .pos-total { font-size: 13px; font-weight: 700; color: #94a3b8; }
+
+    .lap-time-plate {
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid #00e5ff;
+      padding: 4px 11px;
+      transform: skewX(-10deg);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    #hud-lap { font-size: 13px; font-weight: 700; color: #ffffff; letter-spacing: 0.06em; }
+    .lap-sub-row { display: flex; gap: 8px; align-items: center; }
+    #hud-timer { font-family: 'SpaceMono', monospace; font-size: 11px; color: #7df9ff; }
+    #hud-weather { font-size: 10px; font-weight: 700; color: #fde047; letter-spacing: 0.04em; }
+
+    .coin-plate {
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #ffd700;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe600;
+    }
+
+    #heat-plate {
+      background: rgba(127, 29, 29, 0.9);
+      border: 2px solid #ff2a55;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffe600;
+      display: flex;
+      align-items: center;
+    }
+
+    #elim-plate {
+      background: rgba(127, 29, 29, 0.92);
+      border: 2px solid #ff8c00;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+    }
+
+    #ghost-plate {
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #00f0ff;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #7df9ff;
+      display: flex;
+      align-items: center;
+    }
+
+    #cat-mouse-plate {
+      background: rgba(127, 29, 29, 0.9);
+      border: 2px solid #ff2a3c;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+    }
+
+    #interceptor-plate {
+      background: rgba(153, 27, 27, 0.92);
+      border: 2px solid #38bdf8;
+      padding: 5px 10px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+    }
+
+    .hud-cluster-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      margin-right: 48px;
+    }
+
+    .hud-quick-btns { display: flex; gap: 5px; pointer-events: auto; }
+
+    .hud-mini-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 5px 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.8px solid #00e5ff;
+      color: #f8fafc;
+      cursor: pointer;
+      transform: skewX(-10deg);
+    }
+
+    .hud-mini-btn:hover { border-color: #ffe600; color: #ffe600; }
+
+    #item-slot {
+      background: rgba(15, 23, 42, 0.9);
+      border: 2.5px solid #64748b;
+      padding: 5px 12px;
+      min-width: 146px;
+      transform: skewX(-10deg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    #item-icon { font-size: 22px; line-height: 1; }
+    .item-meta { display: flex; flex-direction: column; }
+    #item-name { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #ffffff; }
+    #item-hint { font-size: 10px; color: #94a3b8; }
+
+    #hud-challenges {
+      background: rgba(11, 16, 36, 0.78);
+      border: 1.5px solid rgba(255, 230, 0, 0.45);
+      padding: 5px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-width: 215px;
+    }
+
+    .ch-row { font-size: 10px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+    .ch-row.ch-done { color: #4ade80; text-decoration: line-through; }
+    .ch-row.ch-fail { color: #f87171; opacity: 0.7; }
+
+    #status-badge, #morph-badge {
+      background: rgba(11, 16, 36, 0.92);
+      border: 2px solid #ffe600;
+      padding: 4px 10px;
+      transform: skewX(-10deg);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    #mute-btn {
+      pointer-events: auto;
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 25;
+      width: 40px;
+      height: 40px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #00e5ff;
+      color: #ffffff;
+      font-size: 17px;
+      cursor: pointer;
+      transform: skewX(-10deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #countdown-display {
+      position: fixed;
+      top: 34%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      font-size: clamp(64px, 11vw, 118px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-shadow: 0 6px 0 rgba(11, 16, 36, 0.9), 0 0 32px rgba(255, 230, 0, 0.65);
+      opacity: 0;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      pointer-events: none;
+    }
+
+    #countdown-display.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    #countdown-tip {
+      position: fixed;
+      top: calc(34% + 76px);
+      left: 50%;
+      transform: translateX(-50%) skewX(-10deg);
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #ffe600;
+      color: #ffe600;
+      padding: 5px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      white-space: nowrap;
+    }
+
+    #countdown-tip.visible { opacity: 1; }
+
+    #callout-banner {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      top: auto;
+      transform: skewX(-8deg);
+      background: rgba(11, 16, 36, 0.88);
+      border: 1.5px solid #00f0ff;
+      padding: 4px 12px;
+      font-size: clamp(11px, 1.3vw, 13px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      white-space: nowrap;
+      max-width: min(260px, 44vw);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 820px), (pointer: coarse) {
+      #callout-banner {
+        top: 56px;
+        right: 10px;
+        bottom: auto;
+        left: auto;
+        max-width: min(210px, 52vw);
+        font-size: 11px;
+        padding: 3px 9px;
+      }
+    }
+
+    #callout-banner.visible { opacity: 1; }
+
+    .hud-bottom-center {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .speed-drift-plate {
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #00e5ff;
+      padding: 7px 14px;
+      transform: skewX(-10deg);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .speed-box { display: flex; align-items: baseline; gap: 4px; min-width: 78px; }
+    #hud-speed { font-family: 'SpaceMono', monospace; font-size: 25px; font-weight: 700; color: #ffffff; line-height: 1; }
+    .speed-unit { font-size: 10px; font-weight: 700; color: #7df9ff; }
+
+    .drift-gauge { display: flex; flex-direction: column; gap: 4px; width: 165px; }
+    #drift-label { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: #94a3b8; white-space: nowrap; }
+    .drift-bar-track { width: 100%; height: 8px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    #drift-bar-fill { width: 0%; height: 100%; background: #00f0ff; transition: width 0.05s linear; }
+
+    .nitro-gauge { display: flex; flex-direction: column; gap: 4px; width: 132px; }
+    #nitro-label { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: #7df9ff; white-space: nowrap; }
+    .nitro-bar-track { width: 100%; height: 8px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    #nitro-bar-fill { width: 35%; height: 100%; background: #38bdf8; transition: width 0.05s linear; }
+
+    #combo-badge {
+      background: linear-gradient(135deg, #ff2a85, #ff8c00);
+      border: 2px solid #ffe600;
+      padding: 4px 10px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    #minimap-wrap {
+      background: rgba(11, 16, 36, 0.85);
+      border: 2px solid rgba(0, 229, 255, 0.65);
+      padding: 4px;
+      transform: skewX(-6deg);
+    }
+
+    #minimap-canvas { display: block; width: 92px; height: 64px; }
+
+    /* ===== PHOTO MODE OVERLAY ===== */
+    #photo-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 29;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px;
+    }
+
+    .photo-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: auto;
+      padding-right: 48px;
+    }
+
+    .photo-badge {
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #ffe600;
+      color: #ffe600;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      transform: skewX(-10deg);
+    }
+
+    .photo-controls {
+      pointer-events: auto;
+      align-self: center;
+      background: rgba(11, 16, 36, 0.92);
+      border: 2px solid #00e5ff;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .photo-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #7df9ff;
+    }
+
+    .photo-filters { display: flex; gap: 5px; }
+
+    /* ===== PAUSE & SETTINGS OVERLAY ===== */
+    #pause-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 14, 30, 0.78);
+      pointer-events: auto;
+    }
+
+    .pause-panel {
+      width: min(440px, 94vw);
+      background: rgba(15, 23, 42, 0.96);
+      border: 3px solid #00e5ff;
+      box-shadow: 0 8px 0 #ff2a85, 0 20px 50px rgba(0, 0, 0, 0.7);
+      padding: 18px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pause-title { margin: 0; font-size: 22px; letter-spacing: 0.1em; color: #ffe600; text-transform: uppercase; }
+    .settings-group { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+    .settings-label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #7df9ff; }
+    .quality-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+    .quality-pill {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 6px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 2px solid #475569;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .quality-pill.active { border-color: #ffe600; background: rgba(0, 229, 255, 0.22); color: #ffe600; }
+    #quality-status { font-family: 'SpaceMono', monospace; font-size: 11px; color: #94a3b8; }
+
+    /* ===== RESULTS / PODIUM OVERLAY ===== */
+    #results-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(11, 16, 36, 0.74);
+      pointer-events: auto;
+    }
+
+    .results-panel {
+      width: min(580px, 96vw);
+      max-height: 94dvh;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.96);
+      border: 3px solid #00f0ff;
+      box-shadow: 0 10px 0 #ff2a85, 0 20px 50px rgba(0, 0, 0, 0.65);
+      padding: 16px 20px;
+      text-align: center;
+    }
+
+    #results-headline { margin: 0 0 4px; font-size: clamp(19px, 3.2vw, 28px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+    #results-sub { font-family: 'SpaceMono', monospace; font-size: 12px; color: #cbd5e1; margin-bottom: 10px; }
+
+    #results-rewards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .reward-pill {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1.5px solid rgba(0, 229, 255, 0.45);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .reward-pill.highlight { border-color: #ffd700; background: rgba(255, 215, 0, 0.14); }
+    .reward-pill span { font-size: 10px; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+    .reward-pill b { font-family: 'SpaceMono', monospace; font-size: 13px; color: #ffe600; }
+
+    #results-telemetry {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tele-chip {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(100, 116, 139, 0.55);
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tele-chip span { font-size: 9px; color: #7df9ff; font-weight: 700; letter-spacing: 0.08em; }
+    .tele-chip b { font-family: 'SpaceMono', monospace; font-size: 12px; color: #ffffff; }
+
+    #results-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+
+    .result-row {
+      display: grid;
+      grid-template-columns: 44px 12px 1fr 72px;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background: rgba(30, 41, 59, 0.72);
+      border-left: 3px solid transparent;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .result-row.rank-1 { border-left-color: #ffd700; }
+    .result-row.rank-2 { border-left-color: #cbd5e1; }
+    .result-row.rank-3 { border-left-color: #f97316; }
+    .result-row.is-player { background: rgba(0, 229, 255, 0.2); border-left-color: #ffe600; color: #ffe600; }
+
+    .res-swatch { width: 10px; height: 10px; display: inline-block; }
+    .res-time { font-family: 'SpaceMono', monospace; font-size: 11px; text-align: right; color: #cbd5e1; }
+
+    /* ===== NEW POLISH & FEATURE STYLES ===== */
+    .title-badges-pill {
+      position: fixed;
+      top: 14px;
+      left: 168px;
+      background: rgba(11, 16, 36, 0.9);
+      border: 2px solid #00e5ff;
+      padding: 6px 12px;
+      transform: skewX(-10deg);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7df9ff;
+      pointer-events: auto;
+    }
+
+    #fps-pill {
+      background: rgba(11, 16, 36, 0.88);
+      border: 1.5px solid #39ff14;
+      color: #39ff14;
+      padding: 4px 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      transform: skewX(-10deg);
+    }
+
+    #hud-rear-warning {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) skewX(-8deg);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid #ffe600;
+      color: #ffe600;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      z-index: 18;
+      pointer-events: none;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    #hud-rear-warning.danger {
+      border-color: #ff2a3c;
+      color: #ff5e7e;
+      background: rgba(69, 10, 10, 0.92);
+    }
+
+    #hud-race-feed {
+      position: fixed;
+      top: 126px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: none;
+      max-width: 240px;
+    }
+
+    .feed-item {
+      background: rgba(11, 16, 36, 0.84);
+      border-left: 3px solid #00f0ff;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    /* SVG Tachometer + Speedometer Arc */
+    .tach-wrap {
+      position: relative;
+      width: 96px;
+      height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .tach-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 96px;
+      height: 54px;
+      overflow: visible;
+    }
+
+    .tach-bg {
+      fill: none;
+      stroke: rgba(100, 116, 139, 0.35);
+      stroke-width: 6;
+      stroke-linecap: round;
+    }
+
+    #tach-arc {
+      fill: none;
+      stroke: #00f0ff;
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 112;
+      stroke-dashoffset: 112;
+      transition: stroke 0.12s ease;
+    }
+
+    .tach-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin-bottom: 2px;
+    }
+
+    #hud-gear {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffe600;
+      background: rgba(255, 230, 0, 0.14);
+      border: 1px solid rgba(255, 230, 0, 0.55);
+      padding: 0 4px;
+    }
+
+    #drift-bar-fill, #nitro-bar-fill {
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    /* Garage stat deltas & preview actions */
+    .garage-car-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .car-cls-tag {
+      font-size: 10px;
+      color: #7df9ff;
+      margin-left: 4px;
+    }
+
+    .garage-preview-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .stat-delta {
+      font-size: 10px;
+      margin-left: 3px;
+      font-weight: 700;
+    }
+    .stat-delta.pos { color: #39ff14; }
+    .stat-delta.neg { color: #ff5e7e; }
+
+    /* Builder tabs & JSON IO */
+    .builder-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .builder-toolbar-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .builder-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #7df9ff;
+      margin-bottom: 6px;
+    }
+
+    #builder-json-io {
+      width: 100%;
+      min-height: 46px;
+      background: rgba(11, 16, 36, 0.92);
+      border: 1.5px solid #334155;
+      color: #cbd5e1;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      padding: 5px;
+      resize: vertical;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #builder-json-status {
+      font-size: 10px;
+      color: #39ff14;
+      min-height: 14px;
+    }
+
+    /* Pause / Settings sliders & assists */
+    .pause-panel {
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .quality-row.quad {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .slider-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: #00e5ff;
+    }
+
+    /* Results Awards & Lap Splits */
+    #results-awards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .award-chip {
+      background: rgba(255, 230, 0, 0.1);
+      border: 1.5px solid rgba(255, 230, 0, 0.55);
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .award-chip span { color: #ffe600; }
+    .award-chip b { font-family: 'SpaceMono', monospace; font-size: 11px; color: #39ff14; }
+
+    #results-splits {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .split-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+
+    .split-pill.best {
+      border-color: #ffe600;
+      color: #ffe600;
+      background: rgba(255, 230, 0, 0.16);
+    }
+
+    @media (max-width: 720px) {
+      #minimap-wrap, #hud-challenges, #hud-race-feed { display: none; }
+      .title-badges-pill { left: 18px; top: 52px; font-size: 11px; padding: 4px 10px; }
+      .hud-bottom-center { bottom: 10px; gap: 6px; }
+      .speed-drift-plate { padding: 6px 10px; gap: 8px; }
+      .drift-gauge { width: 102px; }
+      .nitro-gauge { width: 88px; }
+      #hud-speed { font-size: 18px; }
+      #item-slot { min-width: 108px; padding: 4px 8px; }
+      .garage-panel { width: 100%; max-height: 54dvh; }
+      .builder-panel { width: 100%; max-height: 56dvh; }
+      .controls-strip { display: none; }
+      .hud-mini-btn, .builder-chip, .quality-pill { min-height: 34px; }
+    }
+
+    /* === ULTRA-SIMPLE MAIN MENU & SOCIAL MODALS === */
+    #title-overlay {
+      padding: 12px 16px 16px !important;
+      gap: 8px;
+    }
+    .title-top-bar {
+      position: relative;
+      width: 100%;
+      padding-right: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 25;
+      flex-shrink: 0;
+    }
+
+    @media (max-height: 520px) {
+      #title-overlay { padding: 8px 12px 10px !important; gap: 4px; }
+      #title-profile-badge { padding: 3px 8px 3px 4px; gap: 6px; }
+      #title-profile-avatar { width: 26px; height: 26px; font-size: 13px; }
+      #title-profile-name { font-size: 11px; }
+      #title-profile-rank { font-size: 9px; }
+      .title-wallet-inline, #title-quality-btn { padding: 4px 8px; font-size: 11px; }
+      .title-kicker { display: none; }
+      .title-logo { font-size: clamp(20px, 3.8vw, 32px) !important; margin: 0 !important; line-height: 1.05 !important; }
+      .primary-race-btn { padding: 9px 16px !important; font-size: 18px !important; }
+      .menu-tile-btn { padding: 7px 6px !important; font-size: 12px !important; }
+      .simple-hint-line { font-size: 10px; padding: 3px 8px; }
+      #hud-rear-mirror { top: 52px; width: 156px; height: 28px; }
+      #rear-mirror-dots { width: 142px; height: 14px; }
+    }
+
+    .title-top-left, .title-top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    #title-profile-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #00f0ff;
+      padding: 6px 12px 6px 6px;
+      cursor: pointer;
+      color: #f8fafc;
+      font-family: 'ChakraPetch', sans-serif;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    #title-profile-badge:hover { transform: translateY(-1px); background: rgba(18, 28, 60, 0.96); }
+
+    #title-profile-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2.5px solid #00f0ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-badge-text { text-align: left; line-height: 1.15; }
+    #title-profile-name { font-size: 14px; font-weight: 700; letter-spacing: 0.5px; color: #fff; }
+    #title-profile-rank { font-size: 11px; color: #ffe600; font-family: 'SpaceMono', monospace; }
+
+    .title-wallet-inline {
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #ffe600;
+      padding: 8px 13px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe600;
+    }
+
+    #title-quality-btn {
+      background: rgba(11, 16, 36, 0.9);
+      border: 2px solid #39ff14;
+      color: #39ff14;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    #title-quality-btn:hover { background: rgba(57, 255, 20, 0.16); }
+
+    .simple-title-hub {
+      width: min(760px, 94vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .primary-race-btn {
+      width: 100%;
+      max-width: 520px;
+      padding: 16px 26px !important;
+      font-size: 26px !important;
+      letter-spacing: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      box-shadow: 0 0 28px rgba(0, 240, 255, 0.45), 0 6px 0 #0284c7;
+    }
+
+    .active-mode-chip {
+      font-size: 12px;
+      background: rgba(11, 16, 36, 0.85);
+      border: 1.5px solid #ffe600;
+      color: #ffe600;
+      padding: 3px 10px;
+      letter-spacing: 0.6px;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .simple-menu-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .menu-tile-btn {
+      background: rgba(11, 16, 36, 0.9);
+      border: 2px solid rgba(148, 163, 184, 0.5);
+      color: #f8fafc;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 13px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      letter-spacing: 0.6px;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .menu-tile-btn:hover {
+      transform: translateY(-2px);
+      border-color: #00f0ff;
+      background: rgba(15, 28, 58, 0.96);
+    }
+    .menu-tile-btn.accent-online { border-color: #39ff14; color: #d9f99d; }
+    .menu-tile-btn.accent-world { border-color: #ffe600; color: #fef08a; }
+
+    .simple-hint-line {
+      background: rgba(11, 16, 36, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 6px 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+      text-align: center;
+    }
+    .simple-hint-line b { color: #00f0ff; }
+
+    /* Rearview Mirror HUD & Mode Badge */
+    #hud-rear-mirror {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 210px;
+      height: 36px;
+      background: rgba(11, 16, 36, 0.88);
+      border: 2px solid #00f0ff;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 22;
+      pointer-events: none;
+    }
+    .mirror-title {
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      color: #94a3b8;
+      line-height: 1;
+      margin-bottom: 2px;
+    }
+    #rear-mirror-dots {
+      position: relative;
+      width: 192px;
+      height: 18px;
+      background: rgba(30, 41, 59, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mirror-clear { font-size: 10px; color: #39ff14; font-family: 'SpaceMono', monospace; }
+    .mirror-dot {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    #hud-mode-badge {
+      background: rgba(11, 16, 36, 0.88);
+      border: 1.5px solid #ffe600;
+      color: #ffe600;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+    }
+
+    /* Fullscreen Clean Modals */
+    .social-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 26, 0.86);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .social-modal.hidden { display: none !important; }
+
+    .social-panel {
+      width: min(860px, 96vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0d142b;
+      border: 2.5px solid #00f0ff;
+      box-shadow: 0 0 36px rgba(0, 240, 255, 0.28);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .social-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1.5px solid rgba(148, 163, 184, 0.25);
+      padding-bottom: 10px;
+    }
+    .social-head h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+    .social-sub { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+
+    .big-modes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .big-mode-card {
+      background: rgba(15, 23, 48, 0.92);
+      border: 2px solid #334155;
+      padding: 12px 14px;
+      text-align: left;
+      color: #f8fafc;
+      font-family: 'ChakraPetch', sans-serif;
+      cursor: pointer;
+      transition: border-color 0.12s ease, transform 0.12s ease;
+    }
+    .big-mode-card:hover, .big-mode-card.active {
+      border-color: #00f0ff;
+      background: rgba(14, 42, 74, 0.95);
+      transform: translateY(-1px);
+    }
+    .big-mode-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .big-mode-icon { font-size: 22px; }
+    .big-mode-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      background: rgba(255, 230, 0, 0.16);
+      border: 1px solid #ffe600;
+      color: #ffe600;
+    }
+    .big-mode-title { font-size: 17px; font-weight: 700; color: #fff; }
+    .big-mode-desc { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+
+    .social-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .social-input {
+      background: #070c1d;
+      border: 2px solid #475569;
+      color: #fff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      padding: 8px 12px;
+      user-select: text;
+      -webkit-user-select: text;
+      flex: 1;
+      min-width: 140px;
+    }
+    .social-input:focus { outline: none; border-color: #00f0ff; }
+
+    /* Multiplayer Lobby Rows */
+    .mp-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+    .mp-card {
+      background: rgba(15, 23, 48, 0.8);
+      border: 1.5px solid #334155;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mp-racer-row {
+      display: grid;
+      grid-template-columns: 32px 1fr auto 46px;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: rgba(11, 16, 36, 0.85);
+      border: 1px solid #1e293b;
+      font-size: 13px;
+    }
+    .mp-racer-row.is-you { border-color: #00f0ff; background: rgba(0, 240, 255, 0.1); }
+    .mp-avatar, .lb-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid #00f0ff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      overflow: hidden;
+      background: #1e293b;
+    }
+    .mp-name { font-weight: 700; color: #fff; }
+    .mp-name small { color: #94a3b8; font-weight: 400; }
+    .mp-meta { font-family: 'SpaceMono', monospace; font-size: 11px; color: #cbd5e1; }
+    .mp-ping { font-family: 'SpaceMono', monospace; font-size: 11px; text-align: right; }
+    .mp-ping.good { color: #39ff14; }
+    .mp-ping.med { color: #ffe600; }
+
+    /* Track World Grid */
+    .tw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .tw-card {
+      background: rgba(15, 23, 48, 0.9);
+      border: 1.5px solid #334155;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tw-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .tw-title { font-size: 17px; font-weight: 700; color: #fff; }
+    .tw-creator { font-size: 12px; color: #94a3b8; }
+    .tw-tag-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border: 1px solid #00f0ff;
+      color: #00f0ff;
+      background: rgba(0, 240, 255, 0.1);
+    }
+    .tw-desc { font-size: 13px; color: #cbd5e1; line-height: 1.35; }
+    .tw-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #ffe600;
+    }
+    .tw-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+    .tw-stars { display: flex; gap: 2px; }
+    .star-btn {
+      background: transparent;
+      border: none;
+      color: #475569;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+    .star-btn.lit, .star-btn:hover { color: #ffe600; }
+
+    /* Leaderboard Rows */
+    .lb-row {
+      display: grid;
+      grid-template-columns: 44px 32px 1fr auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(15, 23, 48, 0.88);
+      border: 1px solid #1e293b;
+    }
+    .lb-row.is-player { border-color: #ffe600; background: rgba(255, 230, 0, 0.1); }
+    .lb-rank { font-family: 'SpaceMono', monospace; font-size: 15px; font-weight: 700; color: #ffe600; text-align: center; }
+    .lb-name { font-size: 15px; font-weight: 700; color: #fff; }
+    .lb-sub { font-size: 12px; color: #94a3b8; }
+    .lb-stats { text-align: right; font-family: 'SpaceMono', monospace; }
+    .lb-time { font-size: 14px; font-weight: 700; color: #00f0ff; }
+    .lb-score { font-size: 11px; color: #39ff14; }
+    .you-pill {
+      font-size: 10px;
+      background: #ffe600;
+      color: #0b1024;
+      padding: 1px 6px;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    .empty-state { padding: 20px; text-align: center; color: #94a3b8; font-size: 14px; }
+
+    /* Profile Modal */
+    .avatar-pick-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .avatar-pick-btn {
+      height: 44px;
+      border: 2.5px solid transparent;
+      border-radius: 8px;
+      font-size: 22px;
+      cursor: pointer;
+    }
+    .avatar-pick-btn.active { border-color: #fff; box-shadow: 0 0 12px #00f0ff; transform: scale(1.05); }
+    .profile-stats-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #ffe600;
+      background: rgba(15, 23, 48, 0.9);
+      padding: 8px 12px;
+      border: 1px solid #334155;
+    }
+
+    @media (max-width: 720px) {
+      .simple-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .big-modes-grid, .tw-grid, .mp-grid { grid-template-columns: 1fr; }
+      .primary-race-btn { font-size: 20px !important; padding: 13px 16px !important; }
+      .menu-tile-btn { font-size: 13px; padding: 11px 8px; }
+      #hud-rear-mirror { width: 140px; height: 28px; top: 6px; }
+      .title-top-bar { right: 56px; }
+      .hud-top { padding: 8px 10px 0; gap: 6px; }
+      .pos-plate { padding: 4px 8px; }
+      #hud-pos { font-size: 24px; }
+      .lap-time-plate { padding: 4px 8px; font-size: 11px; }
+      .hud-quick-btns { gap: 4px; }
+      .hud-mini-btn { padding: 5px 7px; font-size: 11px; min-height: 36px; }
+      #cam-btn, #radio-btn, #horn-btn { display: none; }
+      #item-slot { padding: 5px 8px; min-width: 110px; }
+      #hud-challenges { display: none; }
+      #minimap-wrap { display: none; }
+      .speed-drift-plate { padding: 5px 10px; gap: 8px; transform: scale(0.88); transform-origin: bottom center; }
+    }
+
+    /* Dedicated Single-Controller Mobile Racing Touch Controls (shown only on touch devices during active race) */
+    #racing-touch-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 240;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.vx-touch-active #racing-touch-controls.active {
+      display: block;
+    }
+    @media (pointer: coarse) {
+      #racing-touch-controls.active {
+        display: block;
+      }
+      body:not(.vx-portal-open) .hud-bottom-center {
+        bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+      }
+    }
+    body.vx-touch-active .hud-bottom-center {
+      bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    }
+    .rt-joystick-zone {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left, 0px));
+      bottom: max(18px, env(safe-area-inset-bottom, 0px));
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .rt-joystick-base {
+      position: relative;
+      width: 142px;
+      height: 142px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(56, 189, 248, 0.72);
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.58) 0%, rgba(8, 14, 34, 0.86) 100%);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52), inset 0 0 22px rgba(56, 189, 248, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .rt-joystick-base.active {
+      border-color: rgba(57, 255, 20, 0.92);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45), inset 0 0 26px rgba(57, 255, 20, 0.22);
+    }
+    .rt-stick-hint {
+      position: absolute;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: rgba(226, 232, 240, 0.72);
+      pointer-events: none;
+    }
+    .rt-stick-hint.up { top: 8px; left: 50%; transform: translateX(-50%); color: rgba(134, 239, 172, 0.9); }
+    .rt-stick-hint.down { bottom: 8px; left: 50%; transform: translateX(-50%); color: rgba(253, 164, 175, 0.85); }
+    .rt-stick-hint.left { left: 10px; top: 50%; transform: translateY(-50%); }
+    .rt-stick-hint.right { right: 10px; top: 50%; transform: translateY(-50%); }
+    .rt-joystick-knob {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(186, 230, 253, 0.95);
+      background: radial-gradient(circle at 35% 30%, #38bdf8 0%, #0284c7 55%, #0f172a 100%);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(56, 189, 248, 0.55);
+      pointer-events: none;
+      will-change: transform;
+    }
+    .rt-actions-zone {
+      position: absolute;
+      right: max(16px, env(safe-area-inset-right, 0px));
+      bottom: max(20px, env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .rt-aux-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 9px;
+    }
+    .rt-btn {
+      min-width: 68px;
+      min-height: 52px;
+      padding: 8px 13px;
+      border-radius: 15px;
+      border: 2px solid rgba(56, 189, 248, 0.72);
+      background: rgba(8, 14, 34, 0.8);
+      color: #f8fafc;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+    .rt-btn.drift {
+      min-width: 84px;
+      min-height: 60px;
+      border-color: rgba(250, 204, 21, 0.88);
+      background: rgba(113, 63, 18, 0.82);
+      color: #fef08a;
+      font-size: 14px;
+    }
+    .rt-btn.nitro {
+      min-width: 78px;
+      min-height: 56px;
+      border-color: rgba(56, 189, 248, 0.92);
+      background: rgba(14, 116, 144, 0.82);
+      color: #e0f2fe;
+    }
+    .rt-btn.item {
+      min-width: 72px;
+      min-height: 48px;
+      border-color: rgba(192, 132, 252, 0.88);
+      background: rgba(88, 28, 135, 0.82);
+      color: #f3e8ff;
+    }
+    .rt-btn.pressed {
+      transform: scale(0.93);
+      filter: brightness(1.3);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+    }
+    @media (max-height: 440px) {
+      .rt-joystick-base { width: 120px; height: 120px; }
+      .rt-joystick-knob { width: 48px; height: 48px; }
+      .rt-btn.drift { min-width: 72px; min-height: 48px; font-size: 12px; }
+      .rt-btn.nitro { min-width: 68px; min-height: 46px; font-size: 12px; }
+      .rt-btn.item { min-width: 62px; min-height: 42px; font-size: 11px; padding: 5px 8px; }
+      body.vx-touch-active .hud-bottom-center { bottom: 68px; transform: translateX(-50%) scale(0.8); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" tabindex="0"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="emp-flash"></div>
+  <div id="takedown-vignette"></div>
+  <div id="overdrive-vignette"></div>
+  <div id="photo-shutter"></div>
+
+  <button id="mute-btn" type="button" title="Toggle Audio (M)">🔊</button>
+
+  <!-- Ultra-Simple, User-Friendly Main Menu over Live 3D Coastal City -->
+  <div id="title-overlay">
+    <div class="title-top-bar">
+      <div class="title-top-left">
+        <button id="title-profile-badge" type="button" title="Switch or Edit Profile">
+          <span id="title-profile-avatar">🪖</span>
+          <div class="profile-badge-text">
+            <div id="title-profile-name">SOLARIS DRIVER</div>
+            <div id="title-profile-rank">⭐ 1200 • 0W</div>
+          </div>
+        </button>
+        <div class="title-wallet-inline">◈ <span id="title-coins">0</span> CASH</div>
+        <div id="title-badges" class="title-wallet-inline" style="border-color:#00f0ff;color:#00f0ff">🏆 0/8</div>
+      </div>
+      <div class="title-top-right">
+        <button id="title-quality-btn" type="button" title="Click to toggle Graphics / Lag Reduction">⚡ ULTRA-PERF</button>
+      </div>
+    </div>
+
+    <div class="title-header">
+      <div class="title-kicker">SUNSET COASTAL ARCADE RACING</div>
+      <h1 class="title-logo">SOLARIS <span>COAST</span> SPEEDWAY</h1>
+    </div>
+
+    <div class="simple-title-hub">
+      <button id="start-btn" class="cta-btn primary-race-btn" type="button">
+        <span>🏁 START RACE</span>
+        <span id="title-active-mode-label" class="active-mode-chip">🏁 QUICK RACE</span>
+      </button>
+
+      <div class="simple-menu-grid">
+        <button id="title-modes-btn" class="menu-tile-btn" type="button">🎮 GAME MODES</button>
+        <button id="title-online-btn" class="menu-tile-btn accent-online" type="button">🌐 RACE ONLINE</button>
+        <button id="title-builder-btn" class="menu-tile-btn" type="button">🛠 TRACK BUILDER</button>
+        <button id="title-trackworld-btn" class="menu-tile-btn accent-world" type="button">🌍 TRACK WORLD</button>
+        <button id="title-garage-btn" class="menu-tile-btn" type="button">🚗 GARAGE &amp; SHOP</button>
+        <button id="title-leaderboard-btn" class="menu-tile-btn" type="button">🏆 LEADERBOARDS</button>
+      </div>
+
+      <div class="simple-hint-line">
+        <b>ARROW KEYS / WASD</b> Drive • <b>SPACE</b> Drift • <b>F</b> Boost • <b>E</b> Item • <b>P</b> Pause &amp; Easy Controls
+      </div>
+    </div>
+  </div>
+
+  <!-- Live 3D Coastal Car Shop & Tuning Garage -->
+  <div id="garage-overlay" class="hidden">
+    <div class="garage-topbar">
+      <div class="garage-title-wrap">
+        <button id="garage-back-btn" class="cta-btn secondary compact" type="button">← BACK</button>
+        <h2 class="garage-title">SOLARIS GARAGE &amp; CAR SHOP</h2>
+      </div>
+      <div class="garage-wallet">◈ <span id="garage-coins">0</span> CASH</div>
+    </div>
+
+    <div class="garage-panel">
+      <div class="garage-tabs">
+        <button id="garage-tab-cars" class="garage-tab-btn active" type="button">🏎 CARS (10)</button>
+        <button id="garage-tab-skins" class="garage-tab-btn" type="button">🎨 PAINT &amp; GLOW</button>
+        <button id="garage-tab-parts" class="garage-tab-btn" type="button">⚙ AERO PARTS</button>
+      </div>
+      <div id="garage-stats"></div>
+      <div id="garage-cars-grid"></div>
+      <div id="garage-paint-wrap" class="hidden">
+        <div id="custom-paint-swatches"></div>
+        <div class="part-slot-heading">SIGNATURE FACTORY FINISHES</div>
+        <div id="garage-grid"></div>
+      </div>
+      <div id="garage-parts-grid" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- Live 3D Advanced Custom Track Builder Pro (55+ Features in 3 Clean Tabs) -->
+  <div id="builder-overlay" class="hidden">
+    <div class="builder-topbar">
+      <div class="garage-title-wrap">
+        <button id="builder-back-btn" class="cta-btn secondary compact" type="button">← BACK</button>
+        <h2 class="garage-title">TRACK BUILDER PRO</h2>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="builder-publish-top-btn" class="cta-btn secondary compact" type="button">🌍 PUBLISH</button>
+        <button id="builder-test-btn" class="cta-btn compact" type="button">▶ TEST DRIVE</button>
+      </div>
+    </div>
+
+    <div class="builder-panel">
+      <div class="builder-meta-bar">
+        <span id="builder-node-count">12 NODES</span>
+        <span id="builder-length-readout">980m LOOP</span>
+        <span id="builder-piece-count">0 / 60 PROPS</span>
+      </div>
+
+      <div class="builder-toolbar-row">
+        <button id="builder-undo" type="button" class="builder-chip" title="Undo">↶ UNDO</button>
+        <button id="builder-redo" type="button" class="builder-chip" title="Redo">↷ REDO</button>
+        <button id="builder-snap-btn" type="button" class="builder-chip active" title="Toggle Grid Snap">⊞ SNAP: ON</button>
+        <button id="builder-clear" type="button" class="builder-chip" title="Clear All Props">✕ CLEAR</button>
+      </div>
+
+      <div class="builder-tabs">
+        <button type="button" class="garage-tab-btn active" data-builder-tab="layout">1. LAYOUT</button>
+        <button type="button" class="garage-tab-btn" data-builder-tab="props">2. PROPS (24)</button>
+        <button type="button" class="garage-tab-btn" data-builder-tab="style">3. STYLE &amp; PUBLISH</button>
+      </div>
+
+      <!-- TAB 1: LAYOUT & SPLINE -->
+      <div id="builder-pane-layout">
+        <div class="builder-section-title"><span>9 STARTER TEMPLATES</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip active" data-builder-shape="figure_eight">FIGURE-8</button>
+          <button type="button" class="builder-chip" data-builder-shape="speedway">HIGHWAY</button>
+          <button type="button" class="builder-chip" data-builder-shape="sky_oval">OVAL</button>
+          <button type="button" class="builder-chip" data-builder-shape="twister">TWISTER</button>
+          <button type="button" class="builder-chip" data-builder-shape="stunt_park">STUNT PARK</button>
+          <button type="button" class="builder-chip" data-builder-shape="canyon_drift">CANYON</button>
+          <button type="button" class="builder-chip" data-builder-shape="hyper_loop">HYPER LOOP</button>
+          <button type="button" class="builder-chip" data-builder-shape="coastal_bridge">BRIDGE</button>
+          <button id="builder-blank-btn" type="button" class="builder-chip">✦ BLANK</button>
+        </div>
+
+        <canvas id="builder-spline-canvas" width="280" height="112" title="Click to add custom spline node"></canvas>
+        <div class="builder-hint">Tap blueprint to add node, or append 13 track segments:</div>
+
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip" data-builder-seg="straight">+ STRAIGHT</button>
+          <button type="button" class="builder-chip" data-builder-seg="left_curve">+ LEFT</button>
+          <button type="button" class="builder-chip" data-builder-seg="right_curve">+ RIGHT</button>
+          <button type="button" class="builder-chip" data-builder-seg="hairpin">+ HAIRPIN</button>
+          <button type="button" class="builder-chip" data-builder-seg="ramp_elev">+ HILL RAMP</button>
+          <button type="button" class="builder-chip" data-builder-seg="split_sbend">+ S-BEND</button>
+          <button type="button" class="builder-chip" data-builder-seg="sky_loop">+ LOOP</button>
+          <button type="button" class="builder-chip" data-builder-seg="corkscrew">+ CORKSCREW</button>
+          <button type="button" class="builder-chip" data-builder-seg="split_fork">+ SPLIT</button>
+          <button type="button" class="builder-chip" data-builder-seg="tunnel_sec">+ TUNNEL</button>
+          <button type="button" class="builder-chip" data-builder-seg="sky_bridge">+ BRIDGE</button>
+          <button type="button" class="builder-chip" data-builder-seg="chicane">+ CHICANE</button>
+          <button type="button" class="builder-chip" data-builder-seg="mega_jump">+ MEGA JUMP</button>
+        </div>
+
+        <div class="builder-section-title"><span>ELEVATION, SYMMETRY &amp; SPLINE TOOLS</span></div>
+        <div class="builder-btn-grid tri">
+          <button id="builder-elev-up" type="button" class="builder-chip">▲ ELEV +</button>
+          <button id="builder-elev-flat" type="button" class="builder-chip">━ FLAT</button>
+          <button id="builder-elev-down" type="button" class="builder-chip">▼ ELEV -</button>
+          <button id="builder-autoclose-btn" type="button" class="builder-chip">🔗 CLOSE</button>
+          <button id="builder-smooth-btn" type="button" class="builder-chip">〰 SMOOTH</button>
+          <button id="builder-reverse-btn" type="button" class="builder-chip">⇄ REVERSE</button>
+          <button id="builder-mirror-btn" type="button" class="builder-chip">🪞 MIRROR</button>
+          <button id="builder-scale-up-btn" type="button" class="builder-chip">⤢ SCALE +</button>
+          <button id="builder-scale-dn-btn" type="button" class="builder-chip">⤡ SCALE -</button>
+          <button id="builder-random-btn" type="button" class="builder-chip">🎲 RANDOM</button>
+          <button id="builder-decorate-btn" type="button" class="builder-chip">✨ AUTO-PROP</button>
+          <button id="builder-node-del" type="button" class="builder-chip">⌫ DEL NODE</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: PROPS, RAMPS, HAZARDS & SCENERY -->
+      <div id="builder-pane-props" class="hidden">
+        <div class="builder-hint">Tap 3D road to place, or pick a lane &amp; tap Quick Add:</div>
+        <div class="builder-btn-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:6px">
+          <button type="button" class="builder-chip" data-builder-lane="-1">◀ LEFT</button>
+          <button type="button" class="builder-chip active" data-builder-lane="0">● MID</button>
+          <button type="button" class="builder-chip" data-builder-lane="1">RIGHT ▶</button>
+          <button id="builder-quick-add" type="button" class="builder-chip active">+ ADD</button>
+        </div>
+
+        <div class="builder-section-title"><span>RAMPS, BOOSTS &amp; MORPH PADS</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip active" data-builder-piece="stunt_ramp">▲ JUMP RAMP</button>
+          <button type="button" class="builder-chip" data-builder-piece="mega_ramp">🚀 MEGA RAMP</button>
+          <button type="button" class="builder-chip" data-builder-piece="boost_pad">⚡ BOOST PAD</button>
+          <button type="button" class="builder-chip" data-builder-piece="speed_ring">⭕ SPEED RING</button>
+          <button type="button" class="builder-chip" data-builder-piece="nitro_canister">🔋 NITRO TANK</button>
+          <button type="button" class="builder-chip" data-builder-piece="glider_pad">✈ GLIDER</button>
+          <button type="button" class="builder-chip" data-builder-piece="hover_pad">🚤 HYDRO</button>
+          <button type="button" class="builder-chip" data-builder-piece="monster_pad">🛞 MONSTER</button>
+          <button type="button" class="builder-chip" data-builder-piece="loop_gate">◎ NEON ARCH</button>
+        </div>
+
+        <div class="builder-section-title"><span>HAZARDS &amp; COLLECTIBLES</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip" data-builder-piece="blade_hazard">⚙ BLADES</button>
+          <button type="button" class="builder-chip" data-builder-piece="oil_trap">🛢 OIL SLICK</button>
+          <button type="button" class="builder-chip" data-builder-piece="slime_trap">🟢 FOAM TRAP</button>
+          <button type="button" class="builder-chip" data-builder-piece="shortcut_barrier">⚡ BARRIER</button>
+          <button type="button" class="builder-chip" data-builder-piece="cone_cluster">🚧 CONES</button>
+          <button type="button" class="builder-chip" data-builder-piece="traffic_lane">🚗 TRAFFIC</button>
+          <button type="button" class="builder-chip" data-builder-piece="item_crate">📦 ITEM BOX</button>
+          <button type="button" class="builder-chip" data-builder-piece="coin_line">◈ COIN LINE</button>
+          <button type="button" class="builder-chip" data-builder-piece="checkpoint_gate">🏁 CHECKPT</button>
+        </div>
+
+        <div class="builder-section-title"><span>STRUCTURES &amp; COASTAL SCENERY</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip" data-builder-piece="tunnel_arch">🚇 TUNNEL</button>
+          <button type="button" class="builder-chip" data-builder-piece="bridge_pylon">🌉 PYLON</button>
+          <button type="button" class="builder-chip" data-builder-piece="palm_tree">🌴 PALM</button>
+          <button type="button" class="builder-chip" data-builder-piece="billboard_prop">📺 SIGN</button>
+          <button type="button" class="builder-chip" data-builder-piece="building_prop">🏢 TOWER</button>
+          <button type="button" class="builder-chip" data-builder-piece="streetlamp_prop">💡 LAMP</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: ROAD STYLE, THEME, SAVE & PUBLISH -->
+      <div id="builder-pane-style" class="hidden">
+        <div class="builder-section-title"><span>ROAD WIDTH, BANKING &amp; LAPS</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip" data-builder-width="narrow">NARROW</button>
+          <button type="button" class="builder-chip active" data-builder-width="standard">STANDARD</button>
+          <button type="button" class="builder-chip" data-builder-width="highway">HIGHWAY</button>
+          <button type="button" class="builder-chip" data-builder-bank="-1">⟲ BANK L</button>
+          <button type="button" class="builder-chip active" data-builder-bank="0">━ 0° FLAT</button>
+          <button type="button" class="builder-chip" data-builder-bank="1">⟳ BANK R</button>
+        </div>
+        <div class="builder-btn-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px">
+          <button type="button" class="builder-chip" data-builder-laps="1">1 LAP</button>
+          <button type="button" class="builder-chip" data-builder-laps="2">2 LAPS</button>
+          <button type="button" class="builder-chip active" data-builder-laps="3">3 LAPS</button>
+          <button type="button" class="builder-chip" data-builder-laps="5">5 LAPS</button>
+        </div>
+
+        <div class="builder-section-title"><span>7 ROAD SURFACE TYPES</span></div>
+        <div class="builder-btn-grid tri">
+          <button type="button" class="builder-chip active" data-builder-surface="asphalt">ASPHALT</button>
+          <button type="button" class="builder-chip" data-builder-surface="wet">WET SLICK</button>
+          <button type="button" class="builder-chip" data-builder-surface="ice">❄ ICE RINK</button>
+          <button type="button" class="builder-chip" data-builder-surface="dirt">🟤 DIRT</button>
+          <button type="button" class="builder-chip" data-builder-surface="sand">SAND</button>
+          <button type="button" class="builder-chip" data-builder-surface="neon_glass">NEON GLASS</button>
+          <button type="button" class="builder-chip" data-builder-surface="boost_strip">BOOST STRIP</button>
+        </div>
+
+        <div class="builder-section-title"><span>SKYBOX / WEATHER THEME</span></div>
+        <div class="builder-btn-grid">
+          <button type="button" class="builder-chip active" data-builder-theme="afternoon">☀ SUNNY COAST</button>
+          <button type="button" class="builder-chip" data-builder-theme="sunset">🌇 SUNSET</button>
+          <button type="button" class="builder-chip" data-builder-theme="neon_night">🌃 MIDNIGHT NEON</button>
+          <button type="button" class="builder-chip" data-builder-theme="thunderstorm">⛈ STORM</button>
+        </div>
+
+        <div class="builder-section-title"><span>SAVE &amp; PUBLISH TO TRACK WORLD</span></div>
+        <div class="builder-save-row">
+          <input id="builder-track-name" type="text" maxlength="24" placeholder="Track Name..." value="Sunset Bay Custom">
+          <button id="builder-save-btn" type="button" class="builder-chip active">💾 SAVE</button>
+        </div>
+        <div class="builder-save-row" style="margin-top:4px">
+          <input id="builder-publish-desc" type="text" maxlength="80" placeholder="Short track description...">
+          <select id="builder-publish-tag" style="background:#0b1024;color:#fff;border:1.5px solid #334155;padding:4px 6px;font-family:ChakraPetch,sans-serif;font-size:11px">
+            <option value="Stunts">Stunts</option>
+            <option value="Drift">Drift</option>
+            <option value="Speed">Speed</option>
+            <option value="Night">Night</option>
+            <option value="Off-Road">Off-Road</option>
+            <option value="Technical">Technical</option>
+          </select>
+        </div>
+        <button id="builder-publish-btn" type="button" class="cta-btn compact" style="width:100%;margin-top:6px">🌍 PUBLISH TO TRACK WORLD</button>
+        <div id="builder-publish-status" style="font-size:11px;color:#39ff14;min-height:14px;margin-top:3px"></div>
+        <div id="builder-saved-list"></div>
+
+        <div class="builder-section-title"><span>EXPORT / IMPORT JSON CODE</span></div>
+        <textarea id="builder-json-io" placeholder="Paste track JSON code here or tap Export..."></textarea>
+        <div class="builder-btn-grid" style="margin-top:4px">
+          <button id="builder-export-btn" type="button" class="builder-chip">📤 EXPORT CODE</button>
+          <button id="builder-import-btn" type="button" class="builder-chip">📥 IMPORT CODE</button>
+        </div>
+        <div id="builder-json-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Race HUD -->
+  <div id="race-hud" class="hidden">
+    <div id="hud-rear-mirror" class="hidden">
+      <div class="mirror-title">REARVIEW MIRROR</div>
+      <div id="rear-mirror-dots"><span class="mirror-clear">REAR CLEAR</span></div>
+    </div>
+
+    <div class="hud-top">
+      <div class="hud-cluster-left">
+        <div class="pos-plate">
+          <span id="hud-pos">5TH</span>
+          <span id="hud-total" class="pos-total">/ 8</span>
+        </div>
+        <div class="lap-time-plate">
+          <span id="hud-lap">LAP 1 / 3</span>
+          <div class="lap-sub-row">
+            <span id="hud-timer">0:00.00</span>
+            <span id="hud-weather">☀ COASTAL SUN</span>
+          </div>
+        </div>
+        <div class="coin-plate" title="Race Cash Earned">
+          <span>◈</span>
+          <span id="hud-coins">0</span>
+        </div>
+        <div id="hud-mode-badge" class="hidden">🏆 GP CUP</div>
+        <div id="fps-pill" class="hidden">60 FPS</div>
+        <div id="heat-plate" class="hidden">🔥 ★☆☆☆☆</div>
+        <div id="elim-plate" class="hidden">☠ KO IN 20s</div>
+        <div id="ghost-plate" class="hidden">👻 SETTING PACE</div>
+        <div id="cat-mouse-plate" class="hidden">🛡🛡🛡 | ENFORCER: 30m</div>
+        <div id="interceptor-plate" class="hidden">🚨 INTERCEPTOR: 40m</div>
+      </div>
+
+      <div class="hud-cluster-right">
+        <div class="hud-quick-btns">
+          <button id="horn-btn" class="hud-mini-btn" type="button" title="Horn / Taunt (H)">📣</button>
+          <button id="cam-btn" class="hud-mini-btn" type="button" title="Switch Camera (C)">📷 CHASE</button>
+          <button id="radio-btn" class="hud-mini-btn" type="button" title="Switch Radio Station (R)">📻 SYNTH</button>
+          <button id="photo-btn" class="hud-mini-btn" type="button" title="Photo Mode (V)">📸</button>
+          <button id="pause-btn" class="hud-mini-btn" type="button" title="Pause &amp; Settings (P)">⚙</button>
+        </div>
+        <div id="item-slot">
+          <span id="item-icon">◇</span>
+          <div class="item-meta">
+            <span id="item-name">EMPTY</span>
+            <span id="item-hint">[E] GADGET</span>
+          </div>
+        </div>
+        <div id="hud-challenges"></div>
+        <div id="morph-badge" class="hidden">✈ AERO GLIDER</div>
+        <div id="status-badge" class="hidden">★ SOLAR OVERDRIVE</div>
+      </div>
+    </div>
+
+    <div id="hud-rear-warning" class="hidden">⚠ INCOMING HAZARD</div>
+    <div id="hud-race-feed"></div>
+
+    <div id="countdown-display">3</div>
+    <div id="countdown-tip">HOLD W ON "1" FOR LAUNCH BOOST!</div>
+    <div id="callout-banner">MINI BOOST!</div>
+
+    <div class="hud-bottom-center">
+      <div id="combo-badge" class="hidden">CHAIN x2</div>
+      <div class="speed-drift-plate">
+        <div class="tach-wrap">
+          <svg class="tach-svg" viewBox="0 0 96 54">
+            <path class="tach-bg" d="M 12 46 A 36 36 0 0 1 84 46" />
+            <path id="tach-arc" d="M 12 46 A 36 36 0 0 1 84 46" />
+          </svg>
+          <div class="tach-readout">
+            <span id="hud-speed">0</span>
+            <span id="hud-gear">G1</span>
+          </div>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="drift-gauge">
+          <span id="drift-label">HOLD SPACE TO DRIFT</span>
+          <div class="drift-bar-track">
+            <div id="drift-bar-fill"></div>
+          </div>
+        </div>
+        <div class="nitro-gauge">
+          <span id="nitro-label">NITRO [F] READY</span>
+          <div class="nitro-bar-track">
+            <div id="nitro-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap-canvas" width="120" height="84"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Single-Controller Mobile Touch Controls for 3D Racing (top-level stacking context) -->
+  <div id="racing-touch-controls" aria-label="Touch Racing Controls">
+    <div class="rt-joystick-zone">
+      <div class="rt-joystick-base" id="rt-joystick" role="slider" aria-label="Drive Stick: Up Gas, Down Brake, Left Right Steer">
+        <span class="rt-stick-hint up">▲ GAS</span>
+        <span class="rt-stick-hint down">▼ BRK</span>
+        <span class="rt-stick-hint left">◀</span>
+        <span class="rt-stick-hint right">▶</span>
+        <div class="rt-joystick-knob" id="rt-stick-knob"></div>
+      </div>
+    </div>
+    <div class="rt-actions-zone">
+      <div class="rt-aux-row">
+        <button type="button" class="rt-btn item" data-rt="useItem" aria-label="Use Item">🎯 ITEM</button>
+        <button type="button" class="rt-btn nitro" data-rt="nitrous" aria-label="Nitrous">⚡ NITRO</button>
+      </div>
+      <button type="button" class="rt-btn drift" data-rt="drift" aria-label="Drift">🔥 DRIFT</button>
+    </div>
+  </div>
+
+  <!-- Free-Orbit Photo Mode Overlay -->
+  <div id="photo-overlay" class="hidden">
+    <div class="photo-topbar">
+      <div class="photo-badge">📸 PHOTO MODE — DRAG SCENE TO ORBIT</div>
+      <button id="photo-exit-btn" class="cta-btn secondary compact" type="button">✕ EXIT</button>
+    </div>
+    <div class="photo-controls">
+      <label class="photo-slider-wrap">ZOOM <input id="photo-zoom" type="range" min="5" max="20" step="0.5" value="9.5"></label>
+      <label class="photo-slider-wrap">TILT <input id="photo-tilt" type="range" min="-0.45" max="0.45" step="0.05" value="0"></label>
+      <div class="photo-filters">
+        <button type="button" class="builder-chip active" data-photo-filter="none">CLEAN</button>
+        <button type="button" class="builder-chip" data-photo-filter="neon">NEON</button>
+        <button type="button" class="builder-chip" data-photo-filter="sunset">SUNSET</button>
+        <button type="button" class="builder-chip" data-photo-filter="retro">RETRO</button>
+        <button type="button" class="builder-chip" data-photo-filter="noir">NOIR</button>
+      </div>
+      <button id="photo-snap-btn" class="cta-btn compact" type="button">📷 SNAP</button>
+    </div>
+  </div>
+
+  <!-- Pause & Settings Overlay -->
+  <div id="pause-overlay" class="hidden">
+    <div class="pause-panel">
+      <h2 class="pause-title">PAUSED &amp; SETTINGS</h2>
+
+      <div class="settings-group">
+        <div class="settings-label">GRAPHICS QUALITY (LAG REDUCTION)</div>
+        <div class="quality-row quad">
+          <button type="button" class="quality-pill active" data-quality="auto">AUTO</button>
+          <button type="button" class="quality-pill" data-quality="ultra_low">ULTRA-PERF</button>
+          <button type="button" class="quality-pill" data-quality="performance">BALANCED</button>
+          <button type="button" class="quality-pill" data-quality="high">HIGH</button>
+        </div>
+        <div id="quality-status">ACTIVE: HIGH DETAIL</div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-label">EASY CONTROLS &amp; DISPLAY</div>
+        <div class="quality-row">
+          <button id="assist-simple-btn" type="button" class="quality-pill">👍 EASY MODE</button>
+          <button id="assist-autogas-btn" type="button" class="quality-pill">AUTO-GAS</button>
+          <button id="assist-drift-btn" type="button" class="quality-pill">DRIFT ASSIST</button>
+        </div>
+        <div class="quality-row" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:5px">
+          <button id="assist-mirror-btn" type="button" class="quality-pill active">🪞 REAR MIRROR</button>
+          <button id="assist-fps-btn" type="button" class="quality-pill">SHOW FPS</button>
+        </div>
+        <div class="slider-row" style="margin-top:4px">
+          <span>STEER SENS</span>
+          <input id="steer-sens" type="range" min="0.6" max="1.6" step="0.1" value="1.0">
+          <span id="steer-sens-val">1.0x</span>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-label">AUDIO MIXER</div>
+        <div class="slider-grid">
+          <div class="slider-row"><span>MASTER</span><input id="vol-master" type="range" min="0" max="1" step="0.05" value="0.75"><span>🔊</span></div>
+          <div class="slider-row"><span>MUSIC</span><input id="vol-music" type="range" min="0" max="1" step="0.05" value="0.7"><span>🎵</span></div>
+          <div class="slider-row"><span>SFX</span><input id="vol-sfx" type="range" min="0" max="1" step="0.05" value="0.85"><span>⚡</span></div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-label">CAMERA, RADIO &amp; PHOTO MODE</div>
+        <div class="btn-row">
+          <button id="pause-cam-btn" type="button" class="hud-mini-btn">📷 CHASE</button>
+          <button id="pause-radio-btn" type="button" class="hud-mini-btn">📻 SYNTH</button>
+          <button id="pause-photo-btn" type="button" class="hud-mini-btn">📸 PHOTO MODE</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="pause-resume-btn" class="cta-btn compact" type="button">RESUME</button>
+        <button id="pause-restart-btn" class="cta-btn secondary compact" type="button">RESTART</button>
+        <button id="pause-home-btn" class="cta-btn secondary compact" type="button">🏠 MENU</button>
+        <button id="pause-builder-btn" class="cta-btn secondary compact hidden" type="button">← EDIT TRACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish / Podium Telemetry Results Overlay -->
+  <div id="results-overlay" class="hidden">
+    <div class="results-panel">
+      <h2 id="results-headline">🥇 VICTORY! 1ST PLACE!</h2>
+      <div id="results-sub">RACE TIME: 1:42.10 • SCORE: 3250</div>
+      <div id="results-rewards"></div>
+      <div id="results-awards" class="hidden"></div>
+      <div id="results-splits" class="hidden"></div>
+      <div id="results-telemetry"></div>
+      <div id="results-list"></div>
+      <div class="btn-row">
+        <button id="restart-btn" class="cta-btn compact" type="button">QUICK REMATCH</button>
+        <button id="next-race-btn" class="cta-btn secondary compact" type="button">NEXT RACE</button>
+        <button id="results-garage-btn" class="cta-btn secondary compact" type="button">GARAGE &amp; SHOP</button>
+        <button id="results-lb-btn" class="cta-btn secondary compact" type="button">🏆 LEADERBOARD</button>
+        <button id="results-home-btn" class="cta-btn secondary compact" type="button">🏠 MENU</button>
+        <button id="results-builder-btn" class="cta-btn secondary compact hidden" type="button">← EDIT TRACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: GAME MODES, DIFFICULTY & EASY CONTROLS -->
+  <div id="modes-modal" class="social-modal hidden">
+    <div class="social-panel">
+      <div class="social-head">
+        <div>
+          <h2>🎮 CHOOSE A GAME MODE</h2>
+          <div class="social-sub">Tap any mode to start racing right away!</div>
+        </div>
+        <button type="button" class="cta-btn secondary compact" data-close-modal>✕ CLOSE</button>
+      </div>
+
+      <div class="social-row">
+        <button id="modes-simple-btn" type="button" class="quality-pill" style="padding:10px 14px;font-size:14px">🎮 EASY CONTROLS: OFF (MANUAL)</button>
+      </div>
+
+      <!-- 10-Tier Difficulty Selector -->
+      <div class="diff-bar-wrap" style="width:100%">
+        <button id="diff-prev-btn" class="diff-arrow" type="button" title="Lower Difficulty">◀</button>
+        <div class="diff-info">
+          <div class="diff-head">
+            <span id="diff-label">TIER 3 • BOARDWALK CLUB</span>
+            <span id="diff-mult">1x ◈</span>
+          </div>
+          <div class="diff-track"><div id="diff-bar-fill"></div></div>
+        </div>
+        <button id="diff-next-btn" class="diff-arrow" type="button" title="Higher Difficulty">▶</button>
+      </div>
+
+      <!-- Weather & Time-of-Day Selector -->
+      <div class="weather-selector" style="justify-content:flex-start">
+        <button type="button" class="weather-pill active" data-weather-sel="dynamic">🌗 DYNAMIC</button>
+        <button type="button" class="weather-pill" data-weather-sel="afternoon">☀ CLEAR SUNSET</button>
+        <button type="button" class="weather-pill" data-weather-sel="neon_night">🌃 NEON NIGHT</button>
+        <button type="button" class="weather-pill" data-weather-sel="thunderstorm">⛈ STORM</button>
+      </div>
+
+      <div id="modes-cards-grid" class="big-modes-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RACE ONLINE / MULTIPLAYER LOBBY & 2P HOT-SEAT -->
+  <div id="multiplayer-modal" class="social-modal hidden">
+    <div class="social-panel">
+      <div class="social-head">
+        <div>
+          <h2>🌐 RACE WITH REAL PLAYERS</h2>
+          <div class="social-sub">Quick Match, join a Room Code with friends, or play Local 2-Player Hot-Seat!</div>
+        </div>
+        <button type="button" class="cta-btn secondary compact" data-close-modal>✕ CLOSE</button>
+      </div>
+
+      <div class="mp-grid">
+        <div class="mp-card">
+          <div class="social-row" style="justify-content:space-between">
+            <strong style="font-size:16px;color:#00f0ff">LIVE LOBBY • ROOM <span id="mp-room-code-display">SOL-420</span></strong>
+            <button id="mp-quick-match-btn" type="button" class="builder-chip active">🔄 QUICK MATCH</button>
+          </div>
+          <div id="mp-lobby-list" style="display:flex;flex-direction:column;gap:5px"></div>
+          <button id="mp-start-online-btn" type="button" class="cta-btn" style="width:100%;margin-top:6px">🏁 START ONLINE RACE (8 PLAYERS)</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="mp-card">
+            <strong style="font-size:15px;color:#ffe600">🔑 PRIVATE ROOM CODE</strong>
+            <div class="social-sub">Share a room code so friends get the exact same grid &amp; race!</div>
+            <div class="social-row">
+              <input id="mp-room-input" class="social-input" type="text" maxlength="10" placeholder="e.g. SOL-420">
+              <button id="mp-join-room-btn" type="button" class="builder-chip active">JOIN</button>
+              <button id="mp-create-room-btn" type="button" class="builder-chip">NEW ROOM</button>
+            </div>
+          </div>
+
+          <div class="mp-card">
+            <strong style="font-size:15px;color:#39ff14">🎮 LOCAL 2-PLAYER HOT-SEAT</strong>
+            <div class="social-sub">Pass-and-play! Player 1 sets a 2-lap time, then Player 2 tries to beat it!</div>
+            <input id="mp-p1-name" class="social-input" type="text" maxlength="16" placeholder="Player 1 Name">
+            <input id="mp-p2-name" class="social-input" type="text" maxlength="16" placeholder="Player 2 Name" value="PLAYER 2">
+            <button id="mp-hotseat-btn" type="button" class="cta-btn secondary compact" style="width:100%">▶ START 2P HOT-SEAT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TRACK WORLD COMMUNITY BROWSER -->
+  <div id="trackworld-modal" class="social-modal hidden">
+    <div class="social-panel">
+      <div class="social-head">
+        <div>
+          <h2>🌍 TRACK WORLD</h2>
+          <div class="social-sub">Play, rate, and search custom circuits built by players around the world!</div>
+        </div>
+        <button type="button" class="cta-btn secondary compact" data-close-modal>✕ CLOSE</button>
+      </div>
+
+      <div class="social-row">
+        <input id="tw-search-input" class="social-input" type="text" placeholder="Search tracks or creators...">
+        <button type="button" class="builder-chip active" data-tw-sort="top">★ TOP RATED</button>
+        <button type="button" class="builder-chip" data-tw-sort="plays">🔥 MOST PLAYED</button>
+        <button type="button" class="builder-chip" data-tw-sort="newest">🆕 NEWEST</button>
+      </div>
+
+      <div class="social-row">
+        <button type="button" class="builder-chip active" data-tw-tag="All">ALL</button>
+        <button type="button" class="builder-chip" data-tw-tag="Stunts">🚀 STUNTS</button>
+        <button type="button" class="builder-chip" data-tw-tag="Drift">🔥 DRIFT</button>
+        <button type="button" class="builder-chip" data-tw-tag="Speed">⚡ SPEED</button>
+        <button type="button" class="builder-chip" data-tw-tag="Night">🌃 NIGHT</button>
+        <button type="button" class="builder-chip" data-tw-tag="Off-Road">🟤 OFF-ROAD</button>
+        <button type="button" class="builder-chip" data-tw-tag="Mine">👤 MY PUBLISHED</button>
+      </div>
+
+      <div id="tw-tracks-grid" class="tw-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: GLOBAL & FRIENDS LEADERBOARDS -->
+  <div id="leaderboard-modal" class="social-modal hidden">
+    <div class="social-panel">
+      <div class="social-head">
+        <div>
+          <h2>🏆 LEADERBOARDS</h2>
+          <div class="social-sub">Compare your best times &amp; scores against global players and friends!</div>
+        </div>
+        <button type="button" class="cta-btn secondary compact" data-close-modal>✕ CLOSE</button>
+      </div>
+
+      <div class="social-row">
+        <button type="button" class="quality-pill active" data-lb-scope="global">🌍 GLOBAL PLAYERS</button>
+        <button type="button" class="quality-pill" data-lb-scope="friends">⭐ FRIENDS</button>
+      </div>
+
+      <div class="social-row">
+        <button type="button" class="builder-chip active" data-lb-mode="all">ALL MODES</button>
+        <button type="button" class="builder-chip" data-lb-mode="quick_race">QUICK RACE</button>
+        <button type="button" class="builder-chip" data-lb-mode="online_race">ONLINE</button>
+        <button type="button" class="builder-chip" data-lb-mode="grand_prix">GRAND PRIX</button>
+        <button type="button" class="builder-chip" data-lb-mode="time_trial">TIME TRIAL</button>
+        <button type="button" class="builder-chip" data-lb-mode="drift_challenge">DRIFT</button>
+        <button type="button" class="builder-chip" data-lb-mode="stunt_arena">STUNTS</button>
+      </div>
+
+      <div id="lb-rows-list" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: ARCADE PROFILE & AVATAR CUSTOMIZER -->
+  <div id="profile-modal" class="social-modal hidden">
+    <div class="social-panel">
+      <div class="social-head">
+        <div>
+          <h2>👤 RACER PROFILE</h2>
+          <div class="social-sub">Customize your nickname, profile picture, or switch between local arcade profiles!</div>
+        </div>
+        <button type="button" class="cta-btn secondary compact" data-close-modal>✕ CLOSE</button>
+      </div>
+
+      <div id="profile-stats-summary" class="profile-stats-bar"></div>
+
+      <div class="mp-grid">
+        <div class="mp-card">
+          <strong style="font-size:15px;color:#00f0ff">EDIT CURRENT PROFILE</strong>
+          <div class="social-row">
+            <input id="profile-name-input" class="social-input" type="text" maxlength="20" placeholder="Arcade Nickname">
+            <input id="profile-tag-input" class="social-input" type="text" maxlength="8" placeholder="Tag #0001" style="max-width:110px">
+          </div>
+          <div class="social-sub">Choose a Preset Avatar:</div>
+          <div id="profile-avatar-grid" class="avatar-pick-grid"></div>
+          <div class="social-sub">Choose Badge Ring Color:</div>
+          <div id="profile-ring-grid" class="paint-swatch-row"></div>
+          <div class="social-sub">Or Upload Your Own Picture:</div>
+          <div class="social-row">
+            <input id="profile-avatar-upload" type="file" accept="image/*" style="font-size:12px;color:#cbd5e1;max-width:210px">
+            <button id="profile-clear-photo-btn" type="button" class="builder-chip">RESET ICON</button>
+          </div>
+          <button id="profile-save-btn" type="button" class="cta-btn compact" style="width:100%;margin-top:4px">💾 SAVE PROFILE</button>
+        </div>
+
+        <div class="mp-card">
+          <strong style="font-size:15px;color:#ffe600">SWITCH OR CREATE PROFILE</strong>
+          <div class="social-sub">Each player on this device can have their own nickname &amp; avatar!</div>
+          <div id="profile-switcher-list" style="display:flex;flex-direction:column;gap:5px"></div>
+          <div class="builder-section-title" style="margin-top:8px"><span>CREATE NEW ARCADE PROFILE</span></div>
+          <div class="social-row">
+            <input id="profile-new-name" class="social-input" type="text" maxlength="20" placeholder="New Nickname...">
+            <input id="profile-new-tag" class="social-input" type="text" maxlength="8" placeholder="Tag #1234" style="max-width:100px">
+          </div>
+          <button id="profile-create-btn" type="button" class="cta-btn secondary compact" style="width:100%">➕ CREATE &amp; SWITCH</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

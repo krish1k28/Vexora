@@ -1,0 +1,173 @@
+export interface DifficultyTier {
+  level: number; // 1..10
+  name: string;
+  shortName: string;
+  tagline: string;
+  color: string;
+  aiSpeedMult: number;
+  cornerPrecision: number;     // 0.7..1.45 lateral lane responsiveness
+  rubberBandStrength: number;  // 0.15..0.85
+  itemCooldownMult: number;    // 1.5 (gentle) -> 0.52 (relentless)
+  trafficCount: number;        // 4..12
+  interceptorThreshold: number;// heat or lap trigger sensitivity
+  interceptorSpeedMult: number;
+  payoutMult: number;          // Gold Cube / Cash & score multiplier
+}
+
+export const DIFFICULTY_TIERS: DifficultyTier[] = [
+  {
+    level: 1,
+    name: 'TIER 1 • SUNDAY CRUISE',
+    shortName: 'T1 CRUISE',
+    tagline: 'Relaxed coastal drive, light traffic, zero interceptors',
+    color: '#4ade80',
+    aiSpeedMult: 0.82,
+    cornerPrecision: 0.72,
+    rubberBandStrength: 0.06,
+    itemCooldownMult: 1.75,
+    trafficCount: 4,
+    interceptorThreshold: 5,
+    interceptorSpeedMult: 0.82,
+    payoutMult: 0.75,
+  },
+  {
+    level: 2,
+    name: 'TIER 2 • COASTAL ROOKIE',
+    shortName: 'T2 ROOKIE',
+    tagline: 'Friendly rivals learning the boulevard',
+    color: '#2dd4bf',
+    aiSpeedMult: 0.88,
+    cornerPrecision: 0.8,
+    rubberBandStrength: 0.1,
+    itemCooldownMult: 1.5,
+    trafficCount: 5,
+    interceptorThreshold: 4,
+    interceptorSpeedMult: 0.88,
+    payoutMult: 0.9,
+  },
+  {
+    level: 3,
+    name: 'TIER 3 • BOARDWALK CLUB',
+    shortName: 'T3 CLUB',
+    tagline: 'Balanced arcade competition & standard payouts',
+    color: '#38bdf8',
+    aiSpeedMult: 0.94,
+    cornerPrecision: 0.88,
+    rubberBandStrength: 0.14,
+    itemCooldownMult: 1.3,
+    trafficCount: 6,
+    interceptorThreshold: 3,
+    interceptorSpeedMult: 0.92,
+    payoutMult: 1.0,
+  },
+  {
+    level: 4,
+    name: 'TIER 4 • SUNSET CIRCUIT',
+    shortName: 'T4 CIRCUIT',
+    tagline: 'Sharp cornering rivals & brisk street traffic',
+    color: '#60a5fa',
+    aiSpeedMult: 0.97,
+    cornerPrecision: 0.93,
+    rubberBandStrength: 0.18,
+    itemCooldownMult: 1.18,
+    trafficCount: 7,
+    interceptorThreshold: 3,
+    interceptorSpeedMult: 0.95,
+    payoutMult: 1.2,
+  },
+  {
+    level: 5,
+    name: 'TIER 5 • TURBO STREET',
+    shortName: 'T5 TURBO',
+    tagline: 'Competitive drafting & active coastal interceptors',
+    color: '#a78bfa',
+    aiSpeedMult: 1.0,
+    cornerPrecision: 0.98,
+    rubberBandStrength: 0.22,
+    itemCooldownMult: 1.08,
+    trafficCount: 8,
+    interceptorThreshold: 2,
+    interceptorSpeedMult: 0.98,
+    payoutMult: 1.45,
+  },
+  {
+    level: 6,
+    name: 'TIER 6 • NEON PRO',
+    shortName: 'T6 PRO',
+    tagline: 'Pro-grade apex lines & tactical gadget combat',
+    color: '#c084fc',
+    aiSpeedMult: 1.02,
+    cornerPrecision: 1.02,
+    rubberBandStrength: 0.25,
+    itemCooldownMult: 0.98,
+    trafficCount: 8,
+    interceptorThreshold: 2,
+    interceptorSpeedMult: 1.0,
+    payoutMult: 1.75,
+  },
+  {
+    level: 7,
+    name: 'TIER 7 • MIDNIGHT ELITE',
+    shortName: 'T7 ELITE',
+    tagline: 'Elite pack pace & disciplined siren pursuit',
+    color: '#f472b6',
+    aiSpeedMult: 1.04,
+    cornerPrecision: 1.06,
+    rubberBandStrength: 0.28,
+    itemCooldownMult: 0.92,
+    trafficCount: 9,
+    interceptorThreshold: 2,
+    interceptorSpeedMult: 1.02,
+    payoutMult: 2.1,
+  },
+  {
+    level: 8,
+    name: 'TIER 8 • VELOCITY MASTER',
+    shortName: 'T8 MASTER',
+    tagline: 'Brisk speed with clean overtake windows',
+    color: '#fb923c',
+    aiSpeedMult: 1.06,
+    cornerPrecision: 1.1,
+    rubberBandStrength: 0.3,
+    itemCooldownMult: 0.86,
+    trafficCount: 9,
+    interceptorThreshold: 1,
+    interceptorSpeedMult: 1.04,
+    payoutMult: 2.5,
+  },
+  {
+    level: 9,
+    name: 'TIER 9 • SOLARIS LEGEND',
+    shortName: 'T9 LEGEND',
+    tagline: 'Champion-tier rivals & dense rush-hour hazards',
+    color: '#f97316',
+    aiSpeedMult: 1.08,
+    cornerPrecision: 1.13,
+    rubberBandStrength: 0.33,
+    itemCooldownMult: 0.82,
+    trafficCount: 10,
+    interceptorThreshold: 1,
+    interceptorSpeedMult: 1.06,
+    payoutMult: 3.0,
+  },
+  {
+    level: 10,
+    name: 'TIER 10 • APEX CHALLENGE',
+    shortName: 'T10 APEX',
+    tagline: 'Relentless AI rivals, heavy rush-hour hazards & extreme pursuit!',
+    color: '#ff2a55',
+    aiSpeedMult: 1.18,
+    cornerPrecision: 1.28,
+    rubberBandStrength: 0.52,
+    itemCooldownMult: 0.58,
+    trafficCount: 12,
+    interceptorThreshold: 1,
+    interceptorSpeedMult: 1.18,
+    payoutMult: 2.2,
+  },
+];
+
+export function getDifficultyTier(level: number): DifficultyTier {
+  const clamped = Math.max(1, Math.min(10, Math.round(level)));
+  return DIFFICULTY_TIERS[clamped - 1] || DIFFICULTY_TIERS[2];
+}
